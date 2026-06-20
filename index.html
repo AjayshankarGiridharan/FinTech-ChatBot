@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Financial Education Assistant</title>
+  <style>
+    :root{
+      --page-bg: #f4f7fb; /* soft blue-gray */
+      --card-bg: #ffffff;
+      --primary: #2563eb; /* trustworthy blue */
+      --primary-contrast: #ffffff;
+      --bot-bg: #f1f3f5; /* neutral light */
+      --text: #0f172a; /* near-black for readability */
+      --muted: #6b7280;
+      --shadow: 0 8px 24px rgba(12, 18, 28, 0.06);
+      --radius-lg: 18px;
+      --radius-sm: 12px;
+      --max-width: 720px;
+    }
+
+    /* Page layout */
+    html,body{height:100%;}
+    body{
+      margin:0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg, #f6f8fb 0%, var(--page-bg) 100%);
+      color:var(--text);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:32px;
+    }
+
+    /* Chat card */
+    .chat-card{
+      width:100%;
+      max-width:var(--max-width);
+      height:80vh;
+      min-height:520px;
+      background:var(--card-bg);
+      border-radius:20px;
+      box-shadow:var(--shadow);
+      display:flex;
+      flex-direction:column;
+      overflow:hidden;
+      border:1px solid rgba(15,23,42,0.04);
+    }
+
+    /* Header */
+    #chat-header{
+      padding:20px 22px;
+      border-bottom:1px solid rgba(15,23,42,0.04);
+      display:flex;
+      align-items:center;
+      gap:12px;
+      background: linear-gradient(180deg, rgba(37,99,235,0.03), transparent);
+    }
+    #chat-header .title{
+      font-size:18px;
+      font-weight:600;
+      color:var(--text);
+      margin:0;
+    }
+    #chat-header .subtitle{
+      font-size:13px;
+      color:var(--muted);
+      margin:0;
+      opacity:0.9;
+    }
+
+    /* Chat box */
+    #chat-box{
+      flex:1 1 auto;
+      padding:20px;
+      overflow-y:auto;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      background:linear-gradient(180deg, transparent, rgba(15,23,42,0.01));
+    }
+
+    /* Message bubble base */
+    .message{
+      display:inline-block;
+      padding:12px 14px;
+      font-size:14px;
+      line-height:1.4;
+      max-width:76%;
+      word-wrap:break-word;
+      box-shadow:0 6px 18px rgba(12,18,28,0.04);
+      border-radius:16px;
+      position:relative;
+      transition:transform 180ms ease, opacity 180ms ease;
+      opacity:0;
+      transform:translateY(6px);
+    }
+    .message.show{opacity:1; transform:translateY(0);} /* for subtle entrance */
+
+    /* Bot messages (left) */
+    .message.bot{
+      align-self:flex-start;
+      background:var(--bot-bg);
+      color:var(--text);
+      border-top-left-radius:6px;
+      border-top-right-radius:16px;
+      border-bottom-right-radius:16px;
+      border-bottom-left-radius:16px;
+    }
+
+    /* User messages (right) */
+    .message.user{
+      align-self:flex-end;
+      background:var(--primary);
+      color:var(--primary-contrast);
+      border-top-right-radius:6px;
+      border-top-left-radius:16px;
+      border-bottom-left-radius:16px;
+      border-bottom-right-radius:16px;
+    }
+
+    /* Small timestamp or meta */
+    .meta{
+      font-size:11px;
+      color:var(--muted);
+      margin-top:6px;
+      display:block;
+      opacity:0.9;
+    }
+
+    /* Input area */
+    #input-area{
+      padding:14px;
+      border-top:1px solid rgba(15,23,42,0.04);
+      display:flex;
+      gap:10px;
+      align-items:center;
+      background:linear-gradient(180deg, transparent, rgba(15,23,42,0.01));
+    }
+
+    #user-input{
+      flex:1 1 auto;
+      border:1px solid rgba(15,23,42,0.06);
+      padding:12px 16px;
+      border-radius:999px;
+      outline:none;
+      font-size:15px;
+      background: #fbfdff;
+      transition:box-shadow 120ms ease, border-color 120ms ease;
+    }
+    #user-input:focus{
+      box-shadow:0 6px 18px rgba(37,99,235,0.12);
+      border-color: rgba(37,99,235,0.32);
+    }
+
+    /* Send button: circular with inline SVG */
+    #send-btn{
+      width:44px;
+      height:44px;
+      border-radius:999px;
+      border:none;
+      background:var(--primary);
+      color:var(--primary-contrast);
+      display:inline-grid;
+      place-items:center;
+      cursor:pointer;
+      box-shadow:0 6px 16px rgba(37,99,235,0.12);
+      transition:transform 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
+    }
+    #send-btn:active{transform:translateY(1px) scale(0.99);} 
+    #send-btn:disabled{opacity:0.6; cursor:default; transform:none; box-shadow:none;}
+
+    /* Small responsive tweaks */
+    @media (max-width:540px){
+      .chat-card{height:86vh; border-radius:14px;}
+      :root{--max-width:520px}
+      #chat-header{padding:14px}
+      #chat-box{padding:14px}
+      #input-area{padding:12px}
+    }
+
+  </style>
+</head>
+<body>
+  <main class="chat-card" role="application" aria-label="Financial Education Assistant chat">
+    <header id="chat-header">
+      <div>
+        <h1 class="title">Financial Education Assistant</h1>
+        <p class="subtitle">Clear, trustworthy answers for your financial questions</p>
+      </div>
+      <button id="new-chat-btn" title="Start a new chat" style="margin-left:auto; padding:7px 16px; border-radius:8px; border:none; background:var(--primary); color:var(--primary-contrast); font-weight:500; cursor:pointer;">New Chat</button>
+    </header>
+
+    <aside id="chat-history-sidebar" style="display:none; position:absolute; left:0; top:0; bottom:0; width:220px; background:#f7fafd; border-right:1px solid #e5e7eb; z-index:10; overflow-y:auto; box-shadow:2px 0 8px rgba(0,0,0,0.03);">
+      <h3 style="margin:18px 0 8px 18px; font-size:15px; color:#2563eb;">Previous Chats</h3>
+      <ul id="chat-history-list" style="list-style:none; margin:0; padding:0 0 18px 0;"></ul>
+      <button id="close-history-btn" style="margin:12px 0 0 18px; padding:4px 12px; border-radius:6px; border:none; background:#e5e7eb; color:#2563eb; font-weight:500; cursor:pointer;">Close</button>
+    </aside>
+
+    <section id="chat-box" role="log" aria-live="polite" aria-atomic="false">
+      <!-- Messages will be appended here -->
+    </section>
+
+    <form id="input-area" onsubmit="return false;" aria-label="Message composer">
+      <textarea id="user-input" rows="1" placeholder="Ask about budgeting, investing, credit, and more..." autocomplete="off" aria-label="Type a message"></textarea>
+      <button id="send-btn" aria-label="Send message" title="Send">
+        <!-- Inline SVG send icon -->
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+          <path d="M3 11.5L21 3l-7.5 18L11 13l-8-1.5z" fill="currentColor" opacity="0.95"></path>
+        </svg>
+      </button>
+      <button id="show-history-btn" type="button" title="Show previous chats" style="margin-left:8px; border:none; background:#e5e7eb; color:#2563eb; border-radius:8px; padding:0 12px; font-size:15px; cursor:pointer;">History</button>
+    </form>
+  </main>
+
+  <script>
+    (function(){
+      const chatBox = document.getElementById('chat-box');
+      const userInput = document.getElementById('user-input');
+      const sendBtn = document.getElementById('send-btn');
+
+
+      let sending = false;
+      let conversation = [];
+      let chatHistory = [];
+      let currentChatId = null;
+
+      // Chat history helpers
+      function getHistoryKey() { return 'financial_chat_history'; }
+      function getChatKey(id) { return `financial_conversation_${id}`; }
+
+      function loadChatHistory() {
+        try {
+          const raw = localStorage.getItem(getHistoryKey());
+          chatHistory = raw ? JSON.parse(raw) : [];
+        } catch (e) { chatHistory = []; }
+      }
+
+      function saveChatHistory() {
+        try { localStorage.setItem(getHistoryKey(), JSON.stringify(chatHistory)); } catch (e) {}
+      }
+
+      function saveCurrentConversation() {
+        if (!currentChatId) return;
+        try { localStorage.setItem(getChatKey(currentChatId), JSON.stringify(conversation)); } catch (e) {}
+      }
+
+      function loadConversation(id) {
+        try {
+          const raw = localStorage.getItem(getChatKey(id));
+          conversation = raw ? JSON.parse(raw) : [];
+          currentChatId = id;
+        } catch (e) { conversation = []; currentChatId = id; }
+      }
+
+      function startNewChat() {
+        // Save current chat to history if not empty
+        if (conversation.length > 0 && currentChatId) {
+          // Only add to history if not already present
+          if (!chatHistory.find(h => h.id === currentChatId)) {
+            chatHistory.unshift({ id: currentChatId, ts: Date.now(), preview: conversation[0]?.content?.slice(0, 32) || 'Chat' });
+            saveChatHistory();
+          }
+          saveCurrentConversation();
+        }
+        // Start new chat
+        conversation = [];
+        currentChatId = 'chat_' + Date.now();
+        saveCurrentConversation();
+        renderConversation();
+      }
+
+      function renderConversation() {
+        chatBox.innerHTML = '';
+        if (conversation.length) {
+          conversation.forEach(msg => appendMessage(msg.content, msg.role));
+        }
+        scrollToBottom(false);
+      }
+
+      function sanitizeText(text){ return String(text); }
+
+      function appendMessage(text, role, opts = {}){
+        const wrapper = document.createElement('div');
+        wrapper.className = 'message ' + (role === 'user' ? 'user' : 'bot');
+
+        const content = document.createElement('div');
+        content.textContent = sanitizeText(text);
+        wrapper.appendChild(content);
+
+        const meta = document.createElement('span');
+        meta.className = 'meta';
+        const now = new Date();
+        meta.textContent = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        wrapper.appendChild(meta);
+
+        if(opts.prepend) chatBox.insertBefore(wrapper, chatBox.firstChild);
+        else chatBox.appendChild(wrapper);
+
+        requestAnimationFrame(()=> wrapper.classList.add('show'));
+        scrollToBottom(true);
+        return wrapper;
+      }
+
+      function setTyping(on){
+        let el = document.getElementById('typing-indicator');
+        if(!el){
+          el = document.createElement('div');
+          el.id = 'typing-indicator';
+          el.className = 'message bot';
+          el.style.opacity = '0.9';
+          el.innerHTML = '<div>Typing...</div>';
+          chatBox.appendChild(el);
+        }
+        el.style.display = on ? 'block' : 'none';
+        if(on) scrollToBottom(true);
+      }
+
+      function scrollToBottom(smooth = true){
+        try{ chatBox.scrollTo({ top: chatBox.scrollHeight, behavior: smooth ? 'smooth' : 'auto' }); }
+        catch(e){ chatBox.scrollTop = chatBox.scrollHeight; }
+      }
+
+
+      // On load: load history, then last chat or start new
+      loadChatHistory();
+      if (chatHistory.length > 0) {
+        loadConversation(chatHistory[0].id);
+      } else {
+        startNewChat();
+      }
+      renderConversation();
+
+      async function sendMessage(){
+        if(sending) return;
+        const text = userInput.value.trim();
+        if(!text) return;
+
+
+        // Append locally and push to conversation
+        appendMessage(text, 'user');
+        conversation.push({ role: 'user', content: text, ts: Date.now() });
+        saveCurrentConversation();
+        userInput.value = '';
+        userInput.rows = 1;
+        userInput.focus();
+
+        // Prepare payload containing full conversation for context
+        const payload = { messages: conversation.map(m => ({ role: m.role, content: m.content })) };
+
+        sending = true; sendBtn.disabled = true; setTyping(true);
+
+        try{
+          const resp = await fetch('/chat', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+          });
+
+          if(!resp.ok){
+            let errText = 'Server error. Please try again.';
+            try{ const errData = await resp.json(); if(errData?.error) errText = errData.error; }catch(e){}
+            appendMessage(errText, 'bot');
+            conversation.push({ role: 'bot', content: errText, ts: Date.now() });
+            saveCurrentConversation();
+            return;
+          }
+
+          const data = await resp.json();
+          const botReply = (data && (data.response || data.reply || data.message)) || 'I did not get a response. Please try again.';
+          appendMessage(botReply, 'bot');
+          conversation.push({ role: 'bot', content: botReply, ts: Date.now() });
+          saveCurrentConversation();
+
+        }catch(err){
+          console.error('Chat request failed:', err);
+          const errMsg = 'There was a network error. Please check your connection and try again.';
+          appendMessage(errMsg, 'bot');
+          conversation.push({ role: 'bot', content: errMsg, ts: Date.now() });
+          saveCurrentConversation();
+        }finally{
+          sending = false; sendBtn.disabled = false; setTyping(false);
+        }
+      }
+
+      // Event listeners
+      sendBtn.addEventListener('click', (e)=>{ e.preventDefault(); sendMessage(); });
+
+      // Enter sends (without Shift); Shift+Enter adds newline
+      userInput.addEventListener('keydown', (e)=>{
+        if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendMessage(); }
+        // Auto-expand textarea rows
+        setTimeout(()=>{
+          userInput.style.height = 'auto';
+          userInput.style.height = (userInput.scrollHeight) + 'px';
+        }, 0);
+      });
+
+      // New Chat button
+      document.getElementById('new-chat-btn').addEventListener('click', ()=>{
+        startNewChat();
+      });
+
+      // Show/close history sidebar
+      const sidebar = document.getElementById('chat-history-sidebar');
+      const showHistoryBtn = document.getElementById('show-history-btn');
+      const closeHistoryBtn = document.getElementById('close-history-btn');
+      const historyList = document.getElementById('chat-history-list');
+
+      function renderHistoryList() {
+        historyList.innerHTML = '';
+        if (chatHistory.length === 0) {
+          const li = document.createElement('li');
+          li.textContent = 'No previous chats.';
+          li.style.color = '#888';
+          li.style.margin = '12px 0 0 18px';
+          historyList.appendChild(li);
+          return;
+        }
+        chatHistory.forEach(h => {
+          const li = document.createElement('li');
+          li.textContent = (h.preview || 'Chat') + ' (' + new Date(h.ts).toLocaleDateString() + ')';
+          li.style.cursor = 'pointer';
+          li.style.padding = '8px 18px';
+          li.style.borderBottom = '1px solid #e5e7eb';
+          li.addEventListener('click', ()=>{
+            loadConversation(h.id);
+            renderConversation();
+            sidebar.style.display = 'none';
+          });
+          historyList.appendChild(li);
+        });
+      }
+
+      showHistoryBtn.addEventListener('click', ()=>{
+        renderHistoryList();
+        sidebar.style.display = 'block';
+      });
+      closeHistoryBtn.addEventListener('click', ()=>{
+        sidebar.style.display = 'none';
+      });
+
+      window.addEventListener('load', ()=> scrollToBottom(false));
+      window._financialChat = { appendMessage, sendMessage, conversation, startNewChat, renderHistoryList };
+    })();
+  </script>
+</body>
+</html>
